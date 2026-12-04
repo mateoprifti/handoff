@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "allowed_commands" jsonb DEFAULT '[]'::jsonb NOT NULL;

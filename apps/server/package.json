@@ -1,0 +1,34 @@
+{
+  "name": "@handoff/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:studio": "drizzle-kit studio",
+    "runner:try": "tsx src/runner/try.ts",
+    "user:create": "tsx src/cli/createUser.ts"
+  },
+  "dependencies": {
+    "@handoff/shared": "workspace:^",
+    "@hono/node-server": "^2.1.11",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.22",
+    "pg": "^8.23.1",
+    "pg-boss": "^12.40.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

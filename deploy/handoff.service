@@ -1,0 +1,32 @@
+# systemd unit for Handoff. Install as /etc/systemd/system/handoff.service
+# (see deploy/README.md). One process: web app, API, queue worker and agent runner.
+[Unit]
+Description=Handoff
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+# A dedicated user that can reach only the repositories and worktrees (SPEC §8).
+User=handoff
+Group=handoff
+WorkingDirectory=/opt/handoff
+# Settings come from /opt/handoff/.env (the server loads it itself).
+Environment=NODE_ENV=production
+# Use absolute paths: systemd does not read the user's shell profile.
+Environment=PATH=/home/handoff/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env pnpm start
+Restart=on-failure
+RestartSec=5
+# Give running agents the same 10 seconds the app gives them on cancel, then stop.
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+# The app needs to write to repositories, worktrees, its data folder and the agent CLIs'
+# own state under the home directory. Everything else is read-only to it.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/handoff/data /srv/handoff /home/handoff
+
+[Install]
+WantedBy=multi-user.target

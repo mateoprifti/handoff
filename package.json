@@ -1,0 +1,34 @@
+{
+  "name": "handoff",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.8.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @handoff/server --filter @handoff/web dev",
+    "build": "pnpm --filter @handoff/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm -r test",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @handoff/server db:generate",
+    "db:migrate": "pnpm --filter @handoff/server db:migrate",
+    "db:studio": "pnpm --filter @handoff/server db:studio",
+    "runner:try": "pnpm --filter @handoff/server runner:try",
+    "user:create": "pnpm --filter @handoff/server user:create",
+    "start": "pnpm --filter @handoff/server start"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
