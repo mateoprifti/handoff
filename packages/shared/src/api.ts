@@ -63,6 +63,8 @@ const projectFields = {
   agentInstructions: z.string().max(20_000, 'Instructions are too long (20,000 characters at most).'),
   allowedCommands: z.array(allowedCommand).max(50),
   previewUrlPattern: trimmed(500).nullable(),
+  /** A shell script run in each new task copy before the agent starts. Empty: nothing to run. */
+  setupCommand: z.string().max(10_000, 'The setup command is too long (10,000 characters at most).'),
 };
 
 const SOURCE_REQUIRED = 'Say where the code is: a folder on the server or a Git link.';
@@ -81,6 +83,7 @@ export const createProjectSchema = z.object({
   agentInstructions: projectFields.agentInstructions.default(''),
   allowedCommands: projectFields.allowedCommands.optional(),
   previewUrlPattern: projectFields.previewUrlPattern.default(null),
+  setupCommand: projectFields.setupCommand.optional(),
 });
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 

@@ -82,6 +82,12 @@ For each job `{ taskId, kind: 'start' | 'resume', message? }`:
    (reuse if it exists).
 3. Create a `runs` row with a fresh random `runToken`, write a temp MCP config pointing at
    `http://127.0.0.1:<port>/mcp/<runToken>`.
+   Then, if the project has a `setupCommand` and this worktree has not been set up yet, run it with
+   `bash -e` in the worktree (agent env plus `HANDOFF_REPO_PATH`, 20 min limit, stopped by cancel).
+   It is shown in the run log as a "Project setup" tool call. Success writes a marker in the worktree's
+   git dir, so it runs once per copy; failure fails the task with a plain message and no agent starts.
+   The default is suggested from the repo (Laravel: `.env` from the project checkout or `.env.example`,
+   `composer install`, `key:generate`; Node: the lockfile's install).
 4. Call `adapter.start(...)` or `adapter.resume(sessionId, message)` with cwd = worktree.
 5. Stream events → normalize → insert `run_events` → publish on SSE.
 6. On exit, decide the next status:

@@ -15,6 +15,8 @@ export interface RepoInfo {
   defaultBranch: string;
   /** Command prefixes this kind of project needs, e.g. `pnpm`. */
   commands: string[];
+  /** What to run in a new task copy so it works, e.g. install packages. Empty when nothing is known. */
+  setupCommand: string;
   hasRemote: boolean;
 }
 
@@ -76,6 +78,32 @@ function detectCommands(root: string): string[] {
   return commands;
 }
 
+// A new task copy has only what git tracks: no installed packages, no .env. This gets it to a
+// working state. $HANDOFF_REPO_PATH is the project's own checkout on the server, so a .env kept
+// there (with development settings only) is reused by every task.
+const LARAVEL_SETUP = [
+  'if [ -f "$HANDOFF_REPO_PATH/.env" ]; then cp "$HANDOFF_REPO_PATH/.env" .env; elif [ -f .env.example ]; then cp .env.example .env; fi',
+  'composer install --no-interaction --no-progress',
+  "grep -q '^APP_KEY=.' .env || php artisan key:generate --no-interaction",
+];
+const NODE_SETUP: Record<string, string> = {
+  pnpm: 'pnpm install --frozen-lockfile',
+  yarn: 'yarn install --frozen-lockfile',
+  bun: 'bun install --frozen-lockfile',
+  npm: 'npm ci --no-audit --no-fund',
+};
+
+export function suggestSetup(root: string, commands: string[]): string {
+  const lines: string[] = [];
+  if (commands.includes('php artisan')) lines.push(...LARAVEL_SETUP);
+  else if (commands.includes('composer')) lines.push('composer install --no-interaction --no-progress');
+  const node = commands.find((c) => c in NODE_SETUP);
+  // npm ci needs a lockfile; without one, a plain install.
+  if (node === 'npm' && !existsSync(join(root, 'package-lock.json'))) lines.push('npm install --no-audit --no-fund');
+  else if (node) lines.push(NODE_SETUP[node]!);
+  return lines.join('\n');
+}
+
 /** Looks at a folder on the server and says what Handoff needs to know about it, or what is wrong. */
 export async function inspectRepo(path: string): Promise<Inspection> {
   const problem = (text: string): Inspection => ({ ok: false, problem: text });
@@ -100,12 +128,14 @@ export async function inspectRepo(path: string): Promise<Inspection> {
   const checkedOut = await git(root, 'rev-parse', '--abbrev-ref', 'HEAD').catch(() => 'main');
   const hasRemote = (await git(root, 'remote').catch(() => '')).split('\n').includes('origin');
 
+  const commands = detectCommands(root);
   return {
     ok: true,
     path: root,
     name: prettyName(basename(root)),
     defaultBranch: remoteHead.replace(/^origin\//, '') || (checkedOut === 'HEAD' ? 'main' : checkedOut),
-    commands: detectCommands(root),
+    commands,
+    setupCommand: suggestSetup(root, commands),
     hasRemote,
   };
 }

@@ -122,6 +122,7 @@ export function projectRoutes(deps: AppDeps) {
         worktreesRoot: input.worktreesRoot ?? deps.worktreesRoot,
         defaultBranch: input.defaultBranch ?? repo.defaultBranch,
         allowedCommands: input.allowedCommands ?? repo.commands,
+        setupCommand: input.setupCommand ?? repo.setupCommand,
       })
       .onConflictDoNothing({ target: projects.slug })
       .returning();

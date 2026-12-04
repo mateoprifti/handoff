@@ -59,10 +59,10 @@ function AdvancedFields({
   errors,
   placeholders = {},
 }: {
-  values: { defaultBranch: string; defaultAgent: AgentId; defaultModel: string; commands: string; previewUrlPattern: string; worktreesRoot: string };
-  set: (patch: Partial<Record<'defaultBranch' | 'defaultModel' | 'commands' | 'previewUrlPattern' | 'worktreesRoot', string>> & { defaultAgent?: AgentId }) => void;
+  values: { defaultBranch: string; defaultAgent: AgentId; defaultModel: string; commands: string; setupCommand: string; previewUrlPattern: string; worktreesRoot: string };
+  set: (patch: Partial<Record<'defaultBranch' | 'defaultModel' | 'commands' | 'setupCommand' | 'previewUrlPattern' | 'worktreesRoot', string>> & { defaultAgent?: AgentId }) => void;
   errors: Record<string, string>;
-  placeholders?: { defaultBranch?: string; commands?: string };
+  placeholders?: { defaultBranch?: string; commands?: string; setupCommand?: string };
 }) {
   const commandError = Object.entries(errors).find(([path]) => path.startsWith('allowedCommands'))?.[1];
   return (
@@ -87,6 +87,14 @@ function AdvancedFields({
       <Field label="Commands the agent may run" optional error={commandError} hint="One per line, like pnpm or npm test. Editing files and saving work are always allowed.">
         <Textarea rows={3} className="font-mono text-[13px]" value={values.commands} placeholder={placeholders.commands} onChange={(e) => set({ commands: e.target.value })} />
       </Field>
+      <Field
+        label="Get each copy ready"
+        optional
+        error={errors.setupCommand}
+        hint="Runs in each new copy of the code before the agent starts, line by line, stopping at the first error. For example: install packages, create .env. $HANDOFF_REPO_PATH is this project's own folder on the server."
+      >
+        <Textarea rows={4} className="font-mono text-[13px]" value={values.setupCommand} placeholder={placeholders.setupCommand} onChange={(e) => set({ setupCommand: e.target.value })} />
+      </Field>
       <Field label="Folder for work in progress" optional error={errors.worktreesRoot} hint="Each task gets its own copy of the code here. Empty uses the server's default.">
         <Input value={values.worktreesRoot} onChange={(e) => set({ worktreesRoot: e.target.value })} />
       </Field>
@@ -94,7 +102,7 @@ function AdvancedFields({
   );
 }
 
-const FIELDS_IN_ADVANCED = ['slug', 'defaultBranch', 'defaultAgent', 'defaultModel', 'previewUrlPattern', 'worktreesRoot', 'allowedCommands', 'repoPath'];
+const FIELDS_IN_ADVANCED = ['slug', 'defaultBranch', 'defaultAgent', 'defaultModel', 'previewUrlPattern', 'worktreesRoot', 'allowedCommands', 'setupCommand', 'repoPath'];
 const touchesAdvanced = (errors: Record<string, string>) => Object.keys(errors).some((path) => FIELDS_IN_ADVANCED.some((f) => path.startsWith(f)));
 
 /**
@@ -113,8 +121,9 @@ export function AddProject({ people, onClose, onCreated }: { people: Person[]; o
   const [members, setMembers] = useState<string[]>([]);
   const [instructions, setInstructions] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [advanced, setAdvanced] = useState({ slug: '', defaultBranch: '', defaultAgent: 'claude' as AgentId, defaultModel: '', commands: '', previewUrlPattern: '', worktreesRoot: '' });
+  const [advanced, setAdvanced] = useState({ slug: '', defaultBranch: '', defaultAgent: 'claude' as AgentId, defaultModel: '', commands: '', setupCommand: '', previewUrlPattern: '', worktreesRoot: '' });
   const commandsTouched = useRef(false);
+  const setupTouched = useRef(false);
   const [busy, setBusy] = useState(false);
 
   // Look at the location shortly after the person stops typing.
@@ -164,6 +173,7 @@ export function AddProject({ people, onClose, onCreated }: { people: Person[]; o
         ...(advanced.previewUrlPattern.trim() ? { previewUrlPattern: advanced.previewUrlPattern.trim() } : {}),
         ...(advanced.worktreesRoot.trim() ? { worktreesRoot: advanced.worktreesRoot.trim() } : {}),
         ...(commandsTouched.current ? { allowedCommands: linesOf(advanced.commands) } : {}),
+        ...(setupTouched.current ? { setupCommand: advanced.setupCommand.trim() } : {}),
       });
       if (members.length) await api.setMembers(project.id, members);
       onCreated(project);
@@ -297,9 +307,10 @@ export function AddProject({ people, onClose, onCreated }: { people: Person[]; o
           <AdvancedFields
             values={advanced}
             errors={errors}
-            placeholders={{ defaultBranch: folder?.defaultBranch, commands: folder?.commands.join('\n') }}
+            placeholders={{ defaultBranch: folder?.defaultBranch, commands: folder?.commands.join('\n'), setupCommand: folder?.setupCommand }}
             set={(patch) => {
               if ('commands' in patch) commandsTouched.current = true;
+              if ('setupCommand' in patch) setupTouched.current = true;
               setAdvanced((a) => ({ ...a, ...patch }));
             }}
           />
@@ -319,6 +330,7 @@ export function EditProject({ project, people, onClose, onSaved }: { project: Pr
     defaultAgent: project.defaultAgent,
     defaultModel: project.defaultModel ?? '',
     commands: project.allowedCommands.join('\n'),
+    setupCommand: project.setupCommand,
     previewUrlPattern: project.previewUrlPattern ?? '',
     worktreesRoot: project.worktreesRoot,
   });
@@ -344,6 +356,7 @@ export function EditProject({ project, people, onClose, onSaved }: { project: Pr
         defaultAgent: advanced.defaultAgent,
         defaultModel: advanced.defaultModel.trim() || null,
         allowedCommands: linesOf(advanced.commands),
+        setupCommand: advanced.setupCommand.trim(),
         previewUrlPattern: advanced.previewUrlPattern.trim() || null,
         worktreesRoot: advanced.worktreesRoot,
       });

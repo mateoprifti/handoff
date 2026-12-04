@@ -71,6 +71,9 @@ export const projects = pgTable('projects', {
   agentInstructions: text('agent_instructions').notNull().default(''),
   // Command prefixes agents may run in this project, e.g. `pnpm`, `npm test`.
   allowedCommands: jsonb('allowed_commands').$type<string[]>().notNull().default([]),
+  // Shell script Handoff runs in each new task copy before the agent starts (install packages,
+  // create .env, ...). Run by the runner, not the agent, so it is not limited to allowedCommands.
+  setupCommand: text('setup_command').notNull().default(''),
   // e.g. https://{branch}.preview.example.com
   previewUrlPattern: text('preview_url_pattern'),
   createdAt: createdAt(),

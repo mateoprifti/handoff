@@ -12,6 +12,7 @@ import { resumeIfAnswered } from '../tasks/questions';
 import { RETRY_MESSAGE, type TaskService } from '../tasks/service';
 import type { Delivery, DeliverInput } from './delivery';
 import { buildPrompt } from './prompt';
+import { isPrepared, runSetup } from './setup';
 import type { AgentAdapter, AgentEvent, AgentProcess, RunOptions } from './types';
 import { WorktreeError, ensureWorktree } from './worktree';
 
@@ -45,7 +46,13 @@ class RunFailure extends Error {}
 interface ActiveRun {
   cancelled: boolean;
   proc?: AgentProcess;
+  /** Stops the project's setup command while it runs. */
+  setup?: AbortController;
 }
+
+/** Shown on the card when the setup command fails; the details are in the run's log. */
+export const SETUP_FAILED =
+  'Getting the project ready on the server failed, so the agent did not start. A developer can see why in the log.';
 
 export function createRunner(deps: RunnerDeps): Runner {
   const { db, hub } = deps;
@@ -123,6 +130,42 @@ export function createRunner(deps: RunnerDeps): Runner {
     const finishRun = (values: Partial<typeof runs.$inferInsert>) =>
       db.update(runs).set({ finishedAt: new Date(), ...values }).where(eq(runs.id, runId));
 
+    let seq = 0;
+    const record = async (event: AgentEvent) => {
+      seq += 1;
+      await db.insert(runEvents).values({ runId, seq, type: event.type, payload: event });
+      hub.publish(taskChannel(task.id), { type: 'run.event', data: { runId, seq, event } });
+    };
+
+    // Install packages and the like, once per task copy, before the agent starts.
+    const setupCommand = project.setupCommand.trim();
+    if (setupCommand && !(await isPrepared(worktree.path))) {
+      entry.setup = new AbortController();
+      await record({ type: 'tool_use', name: 'Project setup', input: { command: setupCommand } });
+      const setup = await runSetup({
+        worktreePath: worktree.path,
+        repoPath: project.repoPath,
+        command: setupCommand,
+        env: deps.agentEnv(),
+        signal: entry.setup.signal,
+      });
+      entry.setup = undefined;
+      await record({
+        type: 'tool_result',
+        name: 'Project setup',
+        ok: setup.ok,
+        summary: setup.ok ? setup.output.slice(-2_000) || 'Done' : `Failed: ${setup.reason}\n\n${setup.output}`,
+      });
+      if (entry.cancelled) {
+        await finishRun({ status: 'cancelled' });
+        return null;
+      }
+      if (!setup.ok) {
+        await finishRun({ status: 'failed' });
+        throw new RunFailure(SETUP_FAILED);
+      }
+    }
+
     // The run token in the URL is what ties the agent's tool calls to this run (SPEC §4.3).
     const configDir = await mkdtemp(join(tmpdir(), 'handoff-run-'));
     const mcpConfigPath = join(configDir, 'mcp.json');
@@ -164,11 +207,8 @@ export function createRunner(deps: RunnerDeps): Runner {
       entry.proc = proc;
       if (entry.cancelled) proc.kill(); // cancelled while we were preparing
 
-      let seq = 0;
       for await (const event of proc.events) {
-        seq += 1;
-        await db.insert(runEvents).values({ runId, seq, type: event.type, payload: event });
-        hub.publish(taskChannel(task.id), { type: 'run.event', data: { runId, seq, event } });
+        await record(event);
 
         if (event.type === 'session') {
           await db.update(runs).set({ sessionId: event.sessionId }).where(eq(runs.id, runId));
@@ -283,6 +323,7 @@ export function createRunner(deps: RunnerDeps): Runner {
       const entry = active.get(taskId);
       if (!entry) return;
       entry.cancelled = true;
+      entry.setup?.abort();
       entry.proc?.kill();
     },
 

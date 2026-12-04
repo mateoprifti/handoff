@@ -39,6 +39,7 @@ export interface Project {
   agentInstructions: string;
   allowedCommands: string[];
   previewUrlPattern: string | null;
+  setupCommand: string;
 }
 
 /** A repository on the server, as Handoff understands it. */
@@ -47,6 +48,7 @@ export interface RepoInfo {
   name: string;
   defaultBranch: string;
   commands: string[];
+  setupCommand: string;
   hasRemote: boolean;
 }
 

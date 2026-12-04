@@ -255,7 +255,7 @@ describe('projects', () => {
   it('looks at a location before anything is created', async () => {
     const repo = makeRepo('peek', { 'Cargo.toml': '' });
     expect(await json(await asDev.post('/projects/inspect', { source: repo }))).toEqual({
-      kind: 'folder', path: repo, name: 'Peek', defaultBranch: 'main', commands: ['cargo'], hasRemote: false,
+      kind: 'folder', path: repo, name: 'Peek', defaultBranch: 'main', commands: ['cargo'], setupCommand: '', hasRemote: false,
     });
     expect(await json(await asDev.post('/projects/inspect', { source: 'git@github.com:acme/flower-shop.git' }))).toEqual({
       kind: 'link', name: 'Flower shop',

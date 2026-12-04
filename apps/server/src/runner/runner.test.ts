@@ -10,7 +10,7 @@ import { createHub, type HubEvent } from '../sse/hub';
 import { createTaskService, type TaskService } from '../tasks/service';
 import { createTestDb, insertProject, insertTask, insertUser, type TestDb } from '../test/db';
 import type { Delivery, DeliverInput } from './delivery';
-import { createRunner, type Runner, type RunnerDeps } from './runner';
+import { SETUP_FAILED, createRunner, type Runner, type RunnerDeps } from './runner';
 import type { AgentAdapter, AgentEvent, AgentProcess, RunOptions } from './types';
 
 // ---- a scripted stand-in for an agent CLI (the real ones are tested in adapters/) ----
@@ -505,5 +505,74 @@ describe('runner: recovery after a restart', () => {
     expect((await runRows(stuck.id))[0]!.finishedAt).toBeInstanceOf(Date);
     expect((await taskRow(waiting.id)).status).toBe('queued');
     expect((await taskRow(reviewed.id)).status).toBe('review');
+  });
+});
+
+describe('runner: project setup command', () => {
+  const PATH = '/usr/bin:/bin';
+  const setupProject = (setupCommand: string) =>
+    insertProject(t.db, { repoPath: repo, worktreesRoot, allowedCommands: ['pnpm'], setupCommand });
+  const eventsOf = async (taskId: number) => {
+    const [run] = await runRows(taskId);
+    return (await t.db.select().from(runEvents).where(eq(runEvents.runId, run!.id)).orderBy(runEvents.seq)).map(
+      (e) => e.payload as AgentEvent,
+    );
+  };
+
+  it('runs once in the new copy before the agent, and shows up in the log', async () => {
+    runner = makeRunner({ agentEnv: () => ({ PATH, HOME: tmpdir() }) });
+    const p = await setupProject('echo "ready from $HANDOFF_REPO_PATH" > .setup-ran\necho installed');
+    const task = await insertTask(t.db, { projectId: p.id, createdBy: user.id, status: 'queued' });
+
+    await runner.run({ taskId: task.id, kind: 'start' });
+
+    expect(calls).toHaveLength(1);
+    expect(readFileSync(join(calls[0]!.opts.cwd, '.setup-ran'), 'utf8')).toBe(`ready from ${repo}\n`);
+    const events = await eventsOf(task.id);
+    expect(events[0]).toMatchObject({ type: 'tool_use', name: 'Project setup' });
+    expect(events[1]).toMatchObject({ type: 'tool_result', name: 'Project setup', ok: true });
+    expect((events[1] as { summary: string }).summary).toContain('installed');
+    expect(events[2]).toMatchObject({ type: 'session' });
+    expect((await taskRow(task.id)).status).toBe('review');
+
+    // A resume in the same copy does not set it up again.
+    await t.db.update(tasks).set({ status: 'queued' }).where(eq(tasks.id, task.id)); // test setup only
+    await runner.run({ taskId: task.id, kind: 'resume', message: 'More.' });
+    const [, second] = await runRows(task.id);
+    const secondEvents = await t.db.select().from(runEvents).where(eq(runEvents.runId, second!.id));
+    expect(secondEvents.some((e) => (e.payload as { name?: string }).name === 'Project setup')).toBe(false);
+  });
+
+  it('a failing setup fails the task in plain words, without starting the agent', async () => {
+    runner = makeRunner({ agentEnv: () => ({ PATH, HOME: tmpdir() }) });
+    const p = await setupProject('echo "composer: not found" >&2\nexit 127');
+    const task = await insertTask(t.db, { projectId: p.id, createdBy: user.id, status: 'queued' });
+
+    await runner.run({ taskId: task.id, kind: 'start' });
+
+    expect(calls).toHaveLength(0);
+    expect((await taskRow(task.id)).status).toBe('failed');
+    expect(await lastTaskEvent(task.id)).toMatchObject({ event: 'error', detail: { reason: SETUP_FAILED } });
+    const [run] = await runRows(task.id);
+    expect(run!.status).toBe('failed');
+    const result = (await eventsOf(task.id))[1] as { ok: boolean; summary: string };
+    expect(result.ok).toBe(false);
+    expect(result.summary).toContain('exit code 127');
+    expect(result.summary).toContain('composer: not found');
+  });
+
+  it('cancelling during setup stops it; the agent never starts', async () => {
+    runner = makeRunner({ agentEnv: () => ({ PATH, HOME: tmpdir() }) });
+    const p = await setupProject('sleep 30');
+    const task = await insertTask(t.db, { projectId: p.id, createdBy: user.id, status: 'queued' });
+
+    const running = runner.run({ taskId: task.id, kind: 'start' });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await service.applyEvent(task.id, { type: 'cancel' }, user.id);
+    await running;
+
+    expect(calls).toHaveLength(0);
+    expect(await lastTaskEvent(task.id)).toMatchObject({ event: 'cancel', detail: { reason: 'cancelled' } });
+    expect((await runRows(task.id))[0]!.status).toBe('cancelled');
   });
 });

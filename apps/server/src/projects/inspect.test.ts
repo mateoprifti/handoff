@@ -26,8 +26,35 @@ describe('inspectRepo', () => {
       name: 'Flower shop site',
       defaultBranch: 'main',
       commands: ['pnpm'],
+      setupCommand: 'pnpm install --frozen-lockfile',
       hasRemote: false,
     });
+  });
+
+  it('suggests a setup command that gets a Laravel copy working', async () => {
+    const repo = makeRepo(join(tmp('handoff-insp-'), 'r'), {
+      'composer.json': '{}',
+      artisan: '',
+      'package.json': '{}',
+      'package-lock.json': '',
+    });
+    const found = await inspectRepo(repo);
+    expect(found.ok && found.setupCommand.split('\n')).toEqual([
+      'if [ -f "$HANDOFF_REPO_PATH/.env" ]; then cp "$HANDOFF_REPO_PATH/.env" .env; elif [ -f .env.example ]; then cp .env.example .env; fi',
+      'composer install --no-interaction --no-progress',
+      "grep -q '^APP_KEY=.' .env || php artisan key:generate --no-interaction",
+      'npm ci --no-audit --no-fund',
+    ]);
+  });
+
+  it.each([
+    [{ 'package.json': '{}' }, 'npm install --no-audit --no-fund'],
+    [{ 'package.json': '{}', 'yarn.lock': '' }, 'yarn install --frozen-lockfile'],
+    [{ 'composer.json': '{}' }, 'composer install --no-interaction --no-progress'],
+    [{ 'go.mod': '' }, ''],
+  ])('suggests setup for %j', async (files, setupCommand) => {
+    const repo = makeRepo(join(tmp('handoff-insp-'), 'r'), files as Record<string, string>);
+    expect(await inspectRepo(repo)).toMatchObject({ ok: true, setupCommand });
   });
 
   it.each([
