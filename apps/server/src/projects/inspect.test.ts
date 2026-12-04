@@ -35,7 +35,7 @@ describe('inspectRepo', () => {
     const repo = makeRepo(join(tmp('handoff-insp-'), 'r'), {
       'composer.json': '{}',
       artisan: '',
-      'package.json': '{}',
+      'package.json': '{"scripts":{"build":"vite build"}}',
       'package-lock.json': '',
     });
     const found = await inspectRepo(repo);
@@ -44,6 +44,7 @@ describe('inspectRepo', () => {
       'composer install --no-interaction --no-progress',
       "grep -q '^APP_KEY=.' .env || php artisan key:generate --no-interaction",
       'npm ci --no-audit --no-fund',
+      'npm run build',
     ]);
   });
 

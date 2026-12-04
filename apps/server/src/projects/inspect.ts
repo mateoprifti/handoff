@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -93,6 +93,15 @@ const NODE_SETUP: Record<string, string> = {
   npm: 'npm ci --no-audit --no-fund',
 };
 
+function hasBuildScript(root: string): boolean {
+  try {
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts?: Record<string, unknown> };
+    return typeof pkg.scripts?.build === 'string';
+  } catch {
+    return false;
+  }
+}
+
 export function suggestSetup(root: string, commands: string[]): string {
   const lines: string[] = [];
   if (commands.includes('php artisan')) lines.push(...LARAVEL_SETUP);
@@ -101,6 +110,8 @@ export function suggestSetup(root: string, commands: string[]): string {
   // npm ci needs a lockfile; without one, a plain install.
   if (node === 'npm' && !existsSync(join(root, 'package-lock.json'))) lines.push('npm install --no-audit --no-fund');
   else if (node) lines.push(NODE_SETUP[node]!);
+  // Laravel pages load the built front end (public/build), so tests of pages fail without it.
+  if (node && commands.includes('php artisan') && hasBuildScript(root)) lines.push(`${node} run build`);
   return lines.join('\n');
 }
 

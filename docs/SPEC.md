@@ -87,7 +87,7 @@ For each job `{ taskId, kind: 'start' | 'resume', message? }`:
    It is shown in the run log as a "Project setup" tool call. Success writes a marker in the worktree's
    git dir, so it runs once per copy; failure fails the task with a plain message and no agent starts.
    The default is suggested from the repo (Laravel: `.env` from the project checkout or `.env.example`,
-   `composer install`, `key:generate`; Node: the lockfile's install).
+   `composer install`, `key:generate`, plus the Node install and `run build` when there is a build script; Node: the lockfile's install).
 4. Call `adapter.start(...)` or `adapter.resume(sessionId, message)` with cwd = worktree.
 5. Stream events → normalize → insert `run_events` → publish on SSE.
 6. On exit, decide the next status:
