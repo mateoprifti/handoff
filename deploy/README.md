@@ -58,6 +58,7 @@ Edit `.env`:
 | `WORKTREES_ROOT` | `/srv/handoff/worktrees` |
 | `MAX_CONCURRENT_RUNS` | how many agents may work at once (2 is a good start) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | optional, see below |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | optional: a Cloudflare Turnstile widget for your hostname, to keep bots off the login form |
 
 Then:
 

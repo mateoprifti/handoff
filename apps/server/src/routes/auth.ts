@@ -31,9 +31,20 @@ export function loginRoutes(deps: AppDeps) {
   // Eight wrong passwords for one account in fifteen minutes, then a pause.
   const attempts = createAttemptLimiter({ max: 8, windowMs: 15 * 60 * 1000 });
 
+  // What the login page needs to know before showing the form.
+  app.get('/auth/config', (c) => c.json({ turnstileSiteKey: deps.turnstile?.siteKey ?? null }));
+
   app.post('/auth/login', async (c) => {
     const body = await readBody(c, loginSchema);
     if ('response' in body) return body.response;
+
+    // Checked first, so automated attempts never reach the password check or the attempt counter.
+    if (deps.turnstile) {
+      const ip = c.req.header('cf-connecting-ip') ?? undefined;
+      if (!(await deps.turnstile.verify(body.data.turnstileToken ?? '', ip))) {
+        return fail(c, 'forbidden', 'We could not confirm you are a person. Wait for the check above the button, then try again.');
+      }
+    }
 
     const { email } = body.data;
     if (attempts.blocked(email)) {

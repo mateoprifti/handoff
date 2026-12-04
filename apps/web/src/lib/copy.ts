@@ -127,3 +127,9 @@ export function statusBadge(status: TaskStatus): { label: string; tone: 'gray' |
 export function needsYouCount(tasks: { status: TaskStatus }[]): number {
   return tasks.filter((task) => turnOf(task.status) === 'you').length;
 }
+
+/** The login page's "are you a person" check (Cloudflare Turnstile), when it is turned on. */
+export const HUMAN_CHECK = {
+  waiting: 'One moment: we are checking that you are a person. Try again when the check above the button is done.',
+  failed: 'The check that you are a person did not load. Reload the page and try again.',
+};

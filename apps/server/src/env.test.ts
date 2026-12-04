@@ -19,6 +19,14 @@ describe('parseEnv', () => {
     expect(env.ATTACHMENTS_DIR).toBe('data/attachments');
   });
 
+  it('wants both Turnstile keys or neither', () => {
+    const base = { DATABASE_URL: 'postgres://x' };
+    expect(parseEnv(base).TURNSTILE_SITE_KEY).toBeUndefined();
+    expect(parseEnv({ ...base, TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'secret' }).TURNSTILE_SITE_KEY).toBe('site');
+    expect(() => parseEnv({ ...base, TURNSTILE_SITE_KEY: 'site' })).toThrow(/TURNSTILE/);
+    expect(() => parseEnv({ ...base, TURNSTILE_SECRET_KEY: 'secret', TURNSTILE_SITE_KEY: ' ' })).toThrow(/TURNSTILE/);
+  });
+
   it('rejects a non-numeric port', () => {
     expect(() => parseEnv({ DATABASE_URL: 'postgres://x', PORT: 'abc' })).toThrow(/PORT/);
   });

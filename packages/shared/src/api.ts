@@ -25,6 +25,8 @@ const emailAddress = z
 export const loginSchema = z.object({
   email: emailAddress,
   password: z.string({ error: 'A password is required.' }).min(1, 'A password is required.').max(500),
+  /** Cloudflare Turnstile's one-time token, when the server asks for one (GET /auth/config). */
+  turnstileToken: z.string().max(4096).optional(),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 

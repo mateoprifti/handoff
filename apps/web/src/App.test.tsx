@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { ToastProvider } from './components/ui';
@@ -70,6 +70,44 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Wrong email or password');
     expect(screen.getByRole('button', { name: 'Log in' })).toBeDefined();
+  });
+
+  it('with the person check on, waits for it, sends its token, and runs it again after a failed try', async () => {
+    let solve: ((token: string) => void) | null = null;
+    const resets: string[] = [];
+    window.turnstile = {
+      render: (_el, options) => {
+        expect(options.sitekey).toBe('site-key-123');
+        solve = options.callback;
+        return 'widget-1';
+      },
+      reset: (id) => void resets.push(id),
+      remove: () => {},
+    };
+    const sent: unknown[] = [];
+    renderApp({
+      'GET /me': () => ({ status: 401, body: { error: { code: 'unauthorized', message: 'Please log in' } } }),
+      'GET /auth/config': () => ({ body: { turnstileSiteKey: 'site-key-123' } }),
+      'POST /auth/login': (init) => (
+        sent.push(JSON.parse(String(init?.body))),
+        { status: 401, body: { error: { code: 'unauthorized', message: 'Wrong email or password' } } }
+      ),
+    });
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'ana@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'nope' } });
+
+    // Before the check is done, nothing is sent.
+    await waitFor(() => expect(solve).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/checking that you are a person/);
+    expect(sent).toHaveLength(0);
+
+    act(() => solve!('token-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    await waitFor(() => expect(sent).toEqual([{ email: 'ana@example.com', password: 'nope', turnstileToken: 'token-1' }]));
+    expect((await screen.findByText('Wrong email or password')).textContent).toBe('Wrong email or password');
+    await waitFor(() => expect(resets).toEqual(['widget-1']));
+    delete window.turnstile;
   });
 
   it('a requester sees plain column names and no settings', async () => {

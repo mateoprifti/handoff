@@ -25,6 +25,8 @@ runner that accepts jobs from your team:
 - Do **not open a public port**. Reach the app through Cloudflare Tunnel or Tailscale. The agent
   endpoint (`/mcp/...`) refuses requests that arrive through a proxy or tunnel.
 - Use strong passwords. Login attempts are rate limited per account.
+- If the app is reachable from the internet, turn on the Cloudflare Turnstile check on the login form
+  (`TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in `.env`) to keep bots away from it.
 
 ## Reporting a vulnerability
 

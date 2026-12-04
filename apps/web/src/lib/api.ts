@@ -187,7 +187,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   me: () => request<Me>('GET', '/me'),
-  login: (email: string, password: string) => request<Me>('POST', '/auth/login', { email, password }),
+  authConfig: () => request<{ turnstileSiteKey: string | null }>('GET', '/auth/config'),
+  login: (email: string, password: string, turnstileToken?: string) =>
+    request<Me>('POST', '/auth/login', { email, password, ...(turnstileToken ? { turnstileToken } : {}) }),
   logout: () => request<{ ok: true }>('POST', '/auth/logout'),
 
   projects: () => request<Project[]>('GET', '/projects'),

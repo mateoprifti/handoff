@@ -2,6 +2,7 @@ import type { ApiError } from '@handoff/shared';
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { z } from 'zod';
+import type { Turnstile } from '../auth/turnstile';
 import type { Db } from '../db/client';
 import type { User } from '../db/schema';
 import type { Hub } from '../sse/hub';
@@ -19,6 +20,8 @@ export interface AppDeps {
   reposRoot: string;
   /** Where task work copies go unless a project says otherwise. */
   worktreesRoot: string;
+  /** When set, logging in also needs a Cloudflare Turnstile token. */
+  turnstile?: Turnstile | null;
 }
 
 export type AppEnv = { Variables: { user: User } };

@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, fieldErrors, type Me } from '../lib/api';
+import { HUMAN_CHECK } from '../lib/copy';
+import { HumanCheck } from './HumanCheck';
 import { Button, Field, Input, Logo, Problem } from './ui';
 
 export function Login({ onLogin }: { onLogin: (me: Me) => void }) {
@@ -8,18 +10,38 @@ export function Login({ onLogin }: { onLogin: (me: Me) => void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // Cloudflare Turnstile, when the server has it turned on.
+  const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [resetCheck, setResetCheck] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .authConfig()
+      .then((config) => !cancelled && setSiteKey(config.turnstileSiteKey))
+      .catch(() => {}); // an older server has no config: log in without the check
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setProblem(null);
     setFields({});
+    if (siteKey && !token) {
+      setProblem(HUMAN_CHECK.waiting);
+      return;
+    }
+    setBusy(true);
     try {
-      onLogin(await api.login(email, password));
+      onLogin(await api.login(email, password, token ?? undefined));
     } catch (error) {
       const byField = fieldErrors(error);
       setFields(byField);
       if (Object.keys(byField).length === 0) setProblem((error as Error).message);
+      if (siteKey) setResetCheck((n) => n + 1); // each token works once
     } finally {
       setBusy(false);
     }
@@ -40,6 +62,9 @@ export function Login({ onLogin }: { onLogin: (me: Me) => void }) {
           <Field label="Password" error={fields.password}>
             <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
+          {siteKey && (
+            <HumanCheck siteKey={siteKey} resetKey={resetCheck} onToken={setToken} onError={() => setProblem(HUMAN_CHECK.failed)} />
+          )}
           <Problem>{problem}</Problem>
           <Button type="submit" variant="primary" size="lg" className="w-full" busy={busy}>
             Log in

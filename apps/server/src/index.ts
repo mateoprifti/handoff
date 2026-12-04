@@ -2,6 +2,7 @@ import { isAbsolute, join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { eq } from 'drizzle-orm';
 import { createApp } from './app';
+import { createTurnstile } from './auth/turnstile';
 import { createDb } from './db/client';
 import { users } from './db/schema';
 import { REPO_ROOT, loadEnv } from './env';
@@ -73,7 +74,16 @@ await runner.recoverOrphans();
 await queue.start(runner.run, env.MAX_CONCURRENT_RUNS);
 
 const app = createServerApp({
-  api: createApp({ db, hub, tasks, webOrigin: env.WEB_ORIGIN, attachmentsDir, reposRoot, worktreesRoot }),
+  api: createApp({
+    db,
+    hub,
+    tasks,
+    webOrigin: env.WEB_ORIGIN,
+    attachmentsDir,
+    reposRoot,
+    worktreesRoot,
+    turnstile: createTurnstile({ siteKey: env.TURNSTILE_SITE_KEY, secretKey: env.TURNSTILE_SECRET_KEY }),
+  }),
   mcp: mcpRoutes({ db, hub, tasks }),
   webDist: join(REPO_ROOT, 'apps/web/dist'),
 });

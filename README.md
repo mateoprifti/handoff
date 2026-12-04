@@ -131,6 +131,7 @@ All settings are in `.env`, and [`.env.example`](.env.example) explains each one
 | `WORKTREES_ROOT` | Where task worktrees are created |
 | `MAX_CONCURRENT_RUNS` | How many agents may work at once |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Optional notifications |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional Cloudflare Turnstile check on the login form |
 
 Per-project settings (agent and model, instructions for the agent, allowed commands, preview URL
 pattern) are in the app under **Settings**.

@@ -2,12 +2,16 @@ import { createApp } from '../app';
 import { createSession } from '../auth/sessions';
 import type { Db } from '../db/client';
 import type { User } from '../db/schema';
+import type { Turnstile } from '../auth/turnstile';
 import type { RunJob } from '../queue/types';
 import { createHub } from '../sse/hub';
 import { createTaskService } from '../tasks/service';
 
 /** The real app on a test database, with the queue and runner replaced by recorders. */
-export function createTestApp(db: Db, opts: { attachmentsDir?: string; reposRoot?: string; worktreesRoot?: string } = {}) {
+export function createTestApp(
+  db: Db,
+  opts: { attachmentsDir?: string; reposRoot?: string; worktreesRoot?: string; turnstile?: Turnstile } = {},
+) {
   const enqueued: RunJob[] = [];
   const cancelled: number[] = [];
   const hub = createHub();
@@ -27,6 +31,7 @@ export function createTestApp(db: Db, opts: { attachmentsDir?: string; reposRoot
     attachmentsDir: opts.attachmentsDir ?? '/nonexistent/attachments',
     reposRoot: opts.reposRoot ?? '/nonexistent/repos',
     worktreesRoot: opts.worktreesRoot ?? '/nonexistent/worktrees',
+    turnstile: opts.turnstile ?? null,
   });
 
   /** A client logged in as `user` (or anonymous). */

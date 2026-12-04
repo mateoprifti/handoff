@@ -23,6 +23,12 @@ const envSchema = z.object({
   PUBLIC_URL: z.string().url().optional(),
   TELEGRAM_BOT_TOKEN: optional,
   TELEGRAM_CHAT_ID: optional,
+  /** Cloudflare Turnstile on the login form. Set both keys to turn it on. */
+  TURNSTILE_SITE_KEY: optional,
+  TURNSTILE_SECRET_KEY: optional,
+}).refine((env) => !env.TURNSTILE_SITE_KEY === !env.TURNSTILE_SECRET_KEY, {
+  message: 'set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither',
+  path: ['TURNSTILE_SECRET_KEY'],
 });
 
 export type Env = z.infer<typeof envSchema>;
