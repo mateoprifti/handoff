@@ -129,10 +129,10 @@ describe('transition', () => {
     expect(transition(task('review'), { type: 'request_changes', message: '   ' })).toEqual({ status: 'backlog', sideEffects: [] });
   });
 
-  it('approving finished work has no side effects', () => {
+  it('approving finished work removes its copy of the code', () => {
     expect(transition(task('review'), { type: 'approve' })).toEqual({
       status: 'done',
-      sideEffects: [],
+      sideEffects: [{ type: 'remove_worktree' }],
     });
   });
 });

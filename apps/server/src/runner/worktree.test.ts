@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { WorktreeError, branchSlug, ensureWorktree } from './worktree';
+import { WorktreeError, branchSlug, ensureWorktree, removeWorktree } from './worktree';
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -155,5 +155,40 @@ describe('ensureWorktree', () => {
     await expect(ensureWorktree(input({ projectSlug: '../outside' }))).rejects.toThrow(
       WorktreeError,
     );
+  });
+});
+
+describe('removeWorktree', () => {
+  beforeEach(() => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'handoff-wt-')));
+    repo = join(base, 'repo');
+    root = join(base, 'worktrees');
+    mkdirSync(repo);
+    git(repo, 'init', '-q', '-b', 'main');
+    git(repo, 'config', 'user.name', 'Test');
+    git(repo, 'config', 'user.email', 'test@example.com');
+    writeFileSync(join(repo, 'README.md'), 'hello\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-q', '-m', 'init');
+  });
+
+  it('deletes the folder, even with untracked files like installed packages, and keeps the branch', async () => {
+    const wt = await ensureWorktree(input());
+    mkdirSync(join(wt.path, 'vendor'));
+    writeFileSync(join(wt.path, 'vendor', 'autoload.php'), '<?php');
+
+    expect(await removeWorktree(input())).toBe(true);
+    expect(existsSync(wt.path)).toBe(false);
+    expect(git(repo, 'worktree', 'list')).not.toContain(wt.path);
+    expect(git(repo, 'branch', '--list', wt.branch)).toContain(wt.branch);
+    expect(await removeWorktree(input())).toBe(false); // nothing left to remove
+  });
+
+  it('never deletes a folder that is not a worktree of the project', async () => {
+    const stranger = join(root, 'demo', '42');
+    mkdirSync(stranger, { recursive: true });
+    writeFileSync(join(stranger, 'keep.txt'), 'mine');
+    await expect(removeWorktree(input())).rejects.toBeInstanceOf(WorktreeError);
+    expect(readFileSync(join(stranger, 'keep.txt'), 'utf8')).toBe('mine');
   });
 });

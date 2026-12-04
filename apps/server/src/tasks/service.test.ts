@@ -13,6 +13,7 @@ let project: Project;
 let service: TaskService;
 let enqueued: { job: RunJob; priority: number }[];
 let cancelled: number[];
+let removed: number[];
 let published: { channel: string; event: HubEvent }[];
 
 beforeAll(async () => {
@@ -25,6 +26,7 @@ afterAll(() => t.drop());
 beforeEach(() => {
   enqueued = [];
   cancelled = [];
+  removed = [];
   published = [];
   const hub = createHub();
   const realPublish = hub.publish;
@@ -38,6 +40,7 @@ beforeEach(() => {
     effects: {
       enqueueRun: async (job, opts) => void enqueued.push({ job, priority: opts.priority }),
       cancelRun: (taskId) => void cancelled.push(taskId),
+      removeWorktree: (taskId) => void removed.push(taskId),
     },
   });
 });
@@ -70,6 +73,12 @@ describe('applyEvent', () => {
       type: 'task.updated',
       data: { id: task.id, status: 'queued' },
     });
+  });
+
+  it('approving reviewed work asks for its copy of the code to be removed', async () => {
+    const task = await newTask('review');
+    expect(await service.applyEvent(task.id, { type: 'approve' }, user.id)).toMatchObject({ status: 'done' });
+    expect(removed).toEqual([task.id]);
   });
 
   it('a refused transition changes nothing and has no side effects', async () => {

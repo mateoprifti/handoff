@@ -40,6 +40,8 @@ export type SideEffect =
   /** resume the last session if there is one, otherwise start fresh */
   | { type: 'enqueue_run'; kind: 'retry' }
   | { type: 'cancel_run' }
+  /** the work is accepted: the task's copy of the code (worktree) can go; its branch stays */
+  | { type: 'remove_worktree' }
   | { type: 'set_mode'; mode: 'build' };
 
 export interface Transition {
@@ -134,7 +136,7 @@ function next(status: TaskStatus, event: TaskEvent): Transition | undefined {
       if (event.type === 'cancel') return to('failed');
       return;
     case 'review':
-      if (event.type === 'approve') return to('done');
+      if (event.type === 'approve') return to('done', { type: 'remove_worktree' });
       if (event.type === 'request_changes') return changesRequested(event.message);
       return;
     case 'failed':

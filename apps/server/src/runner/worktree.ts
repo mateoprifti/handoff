@@ -129,3 +129,28 @@ export async function ensureWorktree(input: EnsureWorktreeInput): Promise<Worktr
   await git(input.repoPath, 'worktree', 'add', path, '-b', branch, input.defaultBranch);
   return { path, branch, created: true };
 }
+
+/**
+ * Deletes the task's worktree folder, if there is one, and lets git forget it. The branch stays,
+ * so nothing committed is lost. Returns whether a worktree was removed.
+ */
+export async function removeWorktree(input: {
+  repoPath: string;
+  worktreesRoot: string;
+  projectSlug: string;
+  taskId: number | string;
+}): Promise<boolean> {
+  const taskId = String(input.taskId);
+  if (!SAFE_SEGMENT.test(input.projectSlug) || !SAFE_SEGMENT.test(taskId)) {
+    throw new WorktreeError(`Unsafe worktree location: project "${input.projectSlug}", task "${taskId}"`);
+  }
+  const path = join(input.worktreesRoot, input.projectSlug, taskId);
+  if (!existsSync(path)) return false;
+  // Only ever a worktree of this project's repository: never some other folder that happens to be there.
+  if (!(await isWorktreeOf(path, await commonDir(input.repoPath)))) {
+    throw new WorktreeError(`${path} is not a worktree of ${input.repoPath}`);
+  }
+  await git(input.repoPath, 'worktree', 'remove', '--force', path);
+  await git(input.repoPath, 'worktree', 'prune');
+  return true;
+}

@@ -106,6 +106,11 @@ For each job `{ taskId, kind: 'start' | 'resume', message? }`:
 
 Cancel = SIGTERM to the child, then SIGKILL after 10s; status → `failed` with reason `cancelled`.
 
+Approving reviewed work (`review` → `done`) has the side effect `remove_worktree`: the runner deletes the
+task's worktree folder (installed packages and all) with `git worktree remove --force`; the `handoff/*`
+branch stays, so nothing committed is lost. At startup the server also removes worktrees left behind by
+`done` tasks.
+
 ### 4.2 AgentAdapter interface
 
 ```ts

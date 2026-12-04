@@ -11,6 +11,8 @@ export const RETRY_MESSAGE = 'The previous run stopped before finishing. Continu
 export interface TaskEffects {
   enqueueRun(job: RunJob, opts: { priority: number }): Promise<void>;
   cancelRun(taskId: number): void;
+  /** Deletes the task's worktree (not its branch). Fire and forget; must not throw. */
+  removeWorktree?(taskId: number): void;
 }
 
 export interface TaskService {
@@ -111,6 +113,7 @@ export function createTaskService(deps: {
 
     for (const effect of sideEffects) {
       if (effect.type === 'cancel_run') effects.cancelRun(task.id);
+      if (effect.type === 'remove_worktree') effects.removeWorktree?.(task.id);
       if (effect.type === 'enqueue_run') {
         try {
           await effects.enqueueRun(await jobFor(task, effect), { priority: task.priority });

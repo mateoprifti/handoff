@@ -576,3 +576,30 @@ describe('runner: project setup command', () => {
     expect((await runRows(task.id))[0]!.status).toBe('cancelled');
   });
 });
+
+describe('runner: cleaning up finished tasks', () => {
+  it('removes the copy of an approved task and keeps its branch; leaves other tasks alone', async () => {
+    const task = await newTask();
+    await runner.run({ taskId: task.id, kind: 'start' });
+    const path = calls[0]!.opts.cwd;
+    const { branch } = await taskRow(task.id);
+
+    await runner.cleanup(task.id); // still in review: nothing happens
+    expect(existsSync(path)).toBe(true);
+
+    await service.applyEvent(task.id, { type: 'approve' }, user.id);
+    await runner.cleanup(task.id);
+    expect(existsSync(path)).toBe(false);
+    expect(execFileSync('git', ['branch', '--list', branch!], { cwd: repo }).toString()).toContain(branch!);
+  });
+
+  it('at startup, removes copies that finished tasks left behind', async () => {
+    const task = await newTask();
+    await runner.run({ taskId: task.id, kind: 'start' });
+    const path = calls[0]!.opts.cwd;
+    await t.db.update(tasks).set({ status: 'done' }).where(eq(tasks.id, task.id)); // test setup only
+
+    await runner.cleanupFinished();
+    expect(existsSync(path)).toBe(false);
+  });
+});

@@ -43,6 +43,7 @@ const tasks = createTaskService({
   effects: {
     enqueueRun: (job, opts) => queue.enqueue(job, opts),
     cancelRun: (taskId) => late.runner?.cancel(taskId),
+    removeWorktree: (taskId) => void late.runner?.cleanup(taskId),
   },
   // Notify the person who asked for the task. Fire and forget: the notifier never throws.
   onTransition: (task, event) => {
@@ -71,6 +72,7 @@ const runner = createRunner({
 late.runner = runner;
 
 await runner.recoverOrphans();
+await runner.cleanupFinished();
 await queue.start(runner.run, env.MAX_CONCURRENT_RUNS);
 
 const app = createServerApp({

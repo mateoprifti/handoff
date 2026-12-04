@@ -14,7 +14,7 @@ import type { Delivery, DeliverInput } from './delivery';
 import { buildPrompt } from './prompt';
 import { isPrepared, runSetup } from './setup';
 import type { AgentAdapter, AgentEvent, AgentProcess, RunOptions } from './types';
-import { WorktreeError, ensureWorktree } from './worktree';
+import { WorktreeError, ensureWorktree, removeWorktree } from './worktree';
 
 export interface Runner {
   /** Handles one queued job from start to finish (SPEC §4.1). Never throws. */
@@ -23,6 +23,10 @@ export interface Runner {
   cancel(taskId: number): void;
   /** Call once at startup: nothing can still be running, so fail whatever claims to be. */
   recoverOrphans(): Promise<void>;
+  /** Deletes a finished task's worktree (its branch stays). Never throws. */
+  cleanup(taskId: number): Promise<void>;
+  /** Deletes the worktrees of every finished task; for startup, in case a cleanup was missed. */
+  cleanupFinished(): Promise<void>;
 }
 
 export interface RunnerDeps {
@@ -296,7 +300,34 @@ export function createRunner(deps: RunnerDeps): Runner {
     };
   }
 
+  async function cleanup(taskId: number): Promise<void> {
+    if (active.has(taskId)) return; // never pull the folder out from under a running agent
+    try {
+      const [row] = await db
+        .select({ task: tasks, project: projects })
+        .from(tasks)
+        .innerJoin(projects, eq(projects.id, tasks.projectId))
+        .where(eq(tasks.id, taskId));
+      if (!row || row.task.status !== 'done') return;
+      await removeWorktree({
+        repoPath: row.project.repoPath,
+        worktreesRoot: row.project.worktreesRoot,
+        projectSlug: row.project.slug,
+        taskId,
+      });
+    } catch (error) {
+      console.error(`could not remove the worktree of task ${taskId}:`, error);
+    }
+  }
+
   return {
+    cleanup,
+
+    async cleanupFinished() {
+      const finished = await db.select({ id: tasks.id }).from(tasks).where(eq(tasks.status, 'done'));
+      for (const { id } of finished) await cleanup(id);
+    },
+
     async run(job) {
       // "picked" also guards against stale jobs: a task cancelled while queued is not queued anymore.
       const picked = await deps.tasks.applyEvent(job.taskId, { type: 'picked' }, null);
