@@ -2,6 +2,8 @@
 
 A self-hosted kanban board for handing tasks to coding agents.
 
+![The Handoff board: tasks move from To do to In progress, Needs you, Ready to check and Done](docs/images/board.png)
+
 Someone writes down what they need and presses **Start**. A coding agent (Claude Code, or Codex)
 picks it up on your server and works on it in its own git branch. If it needs to know something,
 it asks on the card, and the person answers there. When it is done, the task comes back to be
@@ -35,6 +37,14 @@ raw logs, the diff, usage, and a command to continue any session in their own te
 
 Optional **plan mode** makes the agent write a short plan first, and starts building only after
 someone approves it.
+
+## Screenshots
+
+| The agent asks instead of guessing | Plan mode: approve before it builds |
+|---|---|
+| ![A question from the agent with suggested answers](docs/images/question.png) | ![A plan in plain words with approve and change buttons](docs/images/plan.png) |
+
+<p align="center"><img src="docs/images/phone.png" width="300" alt="The board on a phone"><br><em>Works on a phone</em></p>
 
 ## Features
 
